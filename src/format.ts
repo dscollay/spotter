@@ -123,6 +123,14 @@ export function repTarget(reps: string): { label: string; count: number } | null
   return { label: reps, count: nums[nums.length - 1] };
 }
 
+/** True when the reps done meet the prescription. One number is the target. A range is met from its low end, so extra reps are not a miss. */
+export function repsMeetTarget(done: number, prescribed: string | null): boolean {
+  if (!prescribed) return true;
+  const nums = [...prescribed.matchAll(/\d+/g)].map((match) => Number(match[0]));
+  if (nums.length === 0) return true;
+  return done >= Math.min(...nums);
+}
+
 export function formatSetSummary(set: SetLog, bodyweight = false): string {
   const weight = formatLoad(set.load, set.unit, bodyweight);
   let main = 'Logged';

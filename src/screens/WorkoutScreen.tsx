@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { beep, unlockAudio } from '../audio';
-import { exerciseTarget, exerciseUnit, formatCheckIn, formatDuration, formatElapsed, formatFlag, formatLoad, formatNumber, formatSetSummary, isBodyweightExercise, isBodyweightLoad, repTarget } from '../format';
+import { exerciseTarget, exerciseUnit, formatCheckIn, formatDuration, formatElapsed, formatFlag, formatLoad, formatNumber, formatSetSummary, isBodyweightExercise, isBodyweightLoad, repTarget, repsMeetTarget } from '../format';
 import { buildSteps, circuitsDone, latestSet, nextExercise, type ExerciseStep } from '../program';
 import type { Exercise, Flag, Session, SetLog } from '../types';
 import { FLAG_LABELS, FLAGS } from '../types';
@@ -336,7 +336,7 @@ function SetLogger({
               setAsk('reps');
             }}
           >
-            Missed reps
+            Reps (if different to target)
           </button>
         </>
       )}
@@ -363,10 +363,10 @@ function SetLogger({
         <MoreActions onExit={onExit} onFinish={onFinish} onDiscard={onDiscard} />
       </details>
       {ask === 'reps' && (
-        <Dialog title="Missed reps" confirmLabel="Save reps" onConfirm={() => void saveMiss()} onCancel={() => setAsk(null)}>
+        <Dialog title="Reps (if different to target)" confirmLabel="Save reps" onConfirm={() => void saveActualReps()} onCancel={() => setAsk(null)}>
           <label className="field">
             <span>Reps completed</span>
-            <input id="missed-reps" inputMode="numeric" value={actual} onChange={(event) => setActual(event.target.value)} />
+            <input id="actual-reps" inputMode="numeric" value={actual} onChange={(event) => setActual(event.target.value)} />
           </label>
           {error && <p className="error">{error}</p>}
         </Dialog>
@@ -388,14 +388,14 @@ function SetLogger({
     </section>
   );
 
-  async function saveMiss() {
+  async function saveActualReps() {
     const reps = parseWhole(actual);
     if (reps == null || Number.isNaN(reps) || reps > 500) {
       setError(reps == null ? 'Enter how many reps you completed.' : 'Enter a whole number of reps.');
       return;
     }
     setAsk(null);
-    await save({ reps, workSec: null, made: false });
+    await save({ reps, workSec: null, made: repsMeetTarget(reps, exercise.reps) });
   }
 
   async function saveShort() {
