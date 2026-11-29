@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildBackup, parseBackup } from '../src/backup.ts';
-import { exerciseTarget, formatLoad, prescriptionLine } from '../src/format.ts';
+import { exerciseTarget, formatLoad, formatSetSummary, prescriptionLine, repsMeetTarget } from '../src/format.ts';
 import {
   bodyFatEstimate,
   deloadPhrase,
@@ -13,8 +13,8 @@ import {
   withinRange,
 } from '../src/metrics.ts';
 import { buildSteps, latestSet, nextDayIndex, nextExercise, parseProgram } from '../src/program.ts';
-import { buildCoachSummary, sendCoachSummary, sessionsForCoachPacket, shareFailure } from '../src/summary.ts';
-import type { Program, Session, Skinfold } from '../src/types.ts';
+import { buildCoachSummary, renderCoachText, sendCoachSummary, sessionsForCoachPacket, shareFailure } from '../src/summary.ts';
+import type { Program, Session, SetLog, Skinfold } from '../src/types.ts';
 
 function readJson(name: string): unknown {
   return JSON.parse(readFileSync(new URL(`../src/programs/${name}.json`, import.meta.url), 'utf8'));
@@ -442,6 +442,71 @@ const sore = [
   { profile: 'dan', startedAt: '2026-11-20T08:00:00.000Z', checkIn: { sleep: 4, energy: 4, soreness: 4 } },
 ] as Session[];
 assert.equal(readiness(sore, 'dan', now).easeOff, true);
+
+assert.equal(repsMeetTarget(6, '5'), true);
+assert.equal(repsMeetTarget(5, '5'), true);
+assert.equal(repsMeetTarget(4, '5'), false);
+assert.equal(repsMeetTarget(8, '8-10'), true);
+assert.equal(repsMeetTarget(12, '8-10'), true);
+assert.equal(repsMeetTarget(7, '8-10'), false);
+assert.equal(repsMeetTarget(3, null), true);
+
+const bench = (reps: number, made?: boolean): SetLog => ({
+  id: `bench-${reps}-${String(made)}`,
+  circuitIndex: 0,
+  circuitLabel: 'A',
+  round: 1,
+  slot: 'A2',
+  exerciseName: 'Dumbbell bench press',
+  unit: 'kg',
+  load: 25,
+  reps,
+  note: '',
+  flag: null,
+  workSec: null,
+  ...(made === undefined ? {} : { made }),
+  loggedAt: '2026-11-29T08:00:00.000Z',
+});
+assert.equal(formatSetSummary(bench(4, false)), '25 kg × 4 · missed');
+assert.equal(formatSetSummary(bench(5, true)), '25 kg × 5');
+assert.equal(formatSetSummary(bench(6, true)), '25 kg × 6');
+// An older log stored extra reps with made false. Leave that reading alone.
+assert.equal(formatSetSummary(bench(6, false)), '25 kg × 6 · missed');
+assert.equal(formatSetSummary(bench(6)), '25 kg × 6');
+assert.equal(formatSetSummary({ ...bench(30, false), reps: null, workSec: 20, load: 0 }, true), 'BW · 20s · short');
+
+const packet = renderCoachText({
+  profile: 'dan',
+  name: 'Dan',
+  from: '2026-11-22T00:00:00.000Z',
+  to: '2026-11-29T00:00:00.000Z',
+  sessions: [
+    {
+      startedAt: '2026-11-29T08:00:00.000Z',
+      day: 'Day A',
+      checkIn: { sleep: 4, energy: 4, soreness: 2 },
+      exercises: [
+        {
+          name: 'Dumbbell bench press',
+          sets: [bench(4, false), bench(5, true), bench(6, true), bench(6, false)].map((set) => ({
+            load: set.load,
+            unit: set.unit,
+            reps: set.reps,
+            workSec: set.workSec,
+            made: set.made ?? null,
+            flag: set.flag,
+            note: set.note,
+          })),
+        },
+      ],
+    },
+  ],
+});
+const packetLines = packet.split('\n');
+assert.equal(packetLines.includes('  25 kg × 4 missed'), true);
+assert.equal(packetLines.includes('  25 kg × 5 ticked'), true);
+assert.equal(packetLines.includes('  25 kg × 6 ticked'), true);
+assert.equal(packetLines.includes('  25 kg × 6 missed'), true);
 
 const dayB = coachSession({
   id: 'day-b',
