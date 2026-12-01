@@ -25,6 +25,8 @@ export type CoachSummary = {
     startedAt: string;
     day: string;
     checkIn: Session['checkIn'];
+    /** Set when the workout is still open. The same id is sent again after it is finished. */
+    open?: boolean;
     exercises: { name: string; sets: CoachSet[] }[];
   }[];
 };
@@ -44,8 +46,12 @@ function instant(value: string | null): number | null {
   return Number.isNaN(time) ? null : time;
 }
 
-function completedAt(session: Session): number | null {
-  return instant(session.finishedAt ?? session.startedAt);
+function activityAt(session: Session): number | null {
+  const times = [session.finishedAt, session.startedAt, ...session.sets.map((set) => set.loggedAt)]
+    .map((value) => instant(value))
+    .filter((time): time is number => time != null);
+  if (times.length === 0) return null;
+  return Math.max(...times);
 }
 
 export function sessionsForCoachPacket(
@@ -58,19 +64,21 @@ export function sessionsForCoachPacket(
   const weekAgo = now - WEEK_MS;
   const cursor = instant(from);
   const fromMs = cursor ?? weekAgo;
-  const pending = sessions.filter((session) => session.status === 'completed' && !delivered.has(session.id));
+  // History shows an open workout too. Leaving it out made the window look empty, and the
+  // recovery below then rewound 7 days and sent older sessions instead of the one on screen.
+  const pending = sessions.filter((session) => !delivered.has(session.id));
   const since = (start: number) =>
     pending.filter((session) => {
-      const time = completedAt(session);
+      const time = activityAt(session);
       return time != null && time >= start;
     });
   let chosen = since(fromMs);
   let windowFrom = fromMs;
   if (chosen.length === 0 && cursor != null) {
     // A cancelled or failed send used to stamp "now" and the next packet started there.
-    // Pull back completed sessions that stamp jumped over, when this phone has no record of sending them.
+    // Pull back sessions that stamp jumped over, when this phone has no record of sending them.
     const skipped = pending.filter((session) => {
-      const time = completedAt(session);
+      const time = activityAt(session);
       return time != null && time >= weekAgo && time < fromMs;
     });
     if (skipped.length > 0) {
@@ -78,8 +86,26 @@ export function sessionsForCoachPacket(
       windowFrom = weekAgo;
     }
   }
-  chosen.sort((a, b) => (completedAt(a) ?? 0) - (completedAt(b) ?? 0) || a.startedAt.localeCompare(b.startedAt));
+  chosen.sort((a, b) => (activityAt(a) ?? 0) - (activityAt(b) ?? 0) || a.startedAt.localeCompare(b.startedAt));
   return { from: new Date(windowFrom).toISOString(), sessions: chosen };
+}
+
+export function nextCoachCursor(
+  previousAt: string | null,
+  previousIds: readonly string[],
+  packet: readonly Session[],
+  sentAt: string,
+): { at: string; ids: string[] } | null {
+  const completed = packet.filter((session) => session.status === 'completed');
+  if (completed.length === 0) return null;
+  const ids = [...new Set([...previousIds, ...completed.map((session) => session.id)])];
+  const open = packet.filter((session) => session.status !== 'completed');
+  if (open.length === 0) return { at: sentAt, ids };
+  // An open log is still changing. Don't stamp "now" over it, or the finished workout falls outside the next window.
+  const earliestOpen = Math.min(...open.map((session) => activityAt(session) ?? Date.parse(sentAt)));
+  const previous = instant(previousAt);
+  if (previous != null && previousAt && previous <= earliestOpen) return { at: previousAt, ids };
+  return { at: new Date(earliestOpen).toISOString(), ids };
 }
 
 export function shareFailure(error: unknown): 'cancelled' | 'undelivered' {
@@ -105,6 +131,7 @@ export function buildCoachSummary(
       startedAt: session.startedAt,
       day: session.dayName,
       checkIn: session.checkIn,
+      ...(session.status === 'completed' ? {} : { open: true as const }),
       exercises: groupSets(session.sets, session.day),
     })),
   };
@@ -135,6 +162,7 @@ export function renderCoachText(summary: CoachSummary): string {
   if (summary.sessions.length === 0) lines.push('No sessions.');
   for (const session of summary.sessions) {
     lines.push('', `${formatWhen(session.startedAt)} · ${session.day}`, formatCheckIn(session.checkIn));
+    if (session.open) lines.push('In progress');
     for (const exercise of session.exercises) {
       lines.push(exercise.name);
       for (const set of exercise.sets) lines.push(...setLines(set));
@@ -170,14 +198,12 @@ export function sendCoachSummary(profile: ProfileId, sessions: Session[]): Promi
   const json = JSON.stringify(summary, null, 2);
   const fileName = `spotter-${profile}.json`;
   const payload = `${text}\n\n${json}`;
-  const sessionIds = packet.sessions.map((session) => session.id);
-
   const delivered = async () => {
-    if (sessionIds.length === 0) return;
-    const ids = [...new Set([...cursor.ids, ...sessionIds])];
+    const plan = nextCoachCursor(cursor.at, cursor.ids, packet.sessions, summary.to);
+    if (!plan) return;
     try {
-      await setSummaryDelivery(profile, summary.to, ids);
-      cursors.set(profile, { at: summary.to, ids });
+      await setSummaryDelivery(profile, plan.at, plan.ids);
+      cursors.set(profile, plan);
     } catch {
       // The packet already left. Leave the window open so the next send still includes it.
     }

@@ -13,7 +13,7 @@ import {
   withinRange,
 } from '../src/metrics.ts';
 import { buildSteps, latestSet, nextDayIndex, nextExercise, parseProgram } from '../src/program.ts';
-import { buildCoachSummary, renderCoachText, sendCoachSummary, sessionsForCoachPacket, shareFailure } from '../src/summary.ts';
+import { buildCoachSummary, nextCoachCursor, renderCoachText, sendCoachSummary, sessionsForCoachPacket, shareFailure } from '../src/summary.ts';
 import type { Program, Session, SetLog, Skinfold } from '../src/types.ts';
 
 function readJson(name: string): unknown {
@@ -554,7 +554,11 @@ const inProgress = coachSession({
   startedAt: '2026-11-27T04:00:00.000Z',
   finishedAt: null,
 });
-assert.equal(sessionsForCoachPacket([inProgress], '2026-11-27T03:00:00.000Z', [], Date.parse('2026-11-27T05:00:00.000Z')).sessions.length, 0);
+const openPacket = sessionsForCoachPacket([inProgress], '2026-11-27T03:00:00.000Z', [], Date.parse('2026-11-27T05:00:00.000Z'));
+assert.equal(openPacket.sessions.length, 1);
+assert.equal(openPacket.sessions[0].id, 'open');
+assert.equal(openPacket.from, '2026-11-27T03:00:00.000Z');
+assert.equal(nextCoachCursor('2026-11-27T03:00:00.000Z', [], openPacket.sessions, '2026-11-27T05:00:00.000Z'), null);
 
 const tooOld = coachSession({
   id: 'old',
@@ -568,6 +572,98 @@ assert.equal(buildCoachSummary('bonnie', [tooOld], poisonedAt, exportedAt).sessi
 const sinceWednesday = buildCoachSummary('bonnie', [dayB], '2026-11-25T08:00:00.000Z', exportedAt);
 assert.equal(sinceWednesday.sessions.length, 1);
 assert.equal(sinceWednesday.from, '2026-11-25T08:00:00.000Z');
+assert.equal(sinceWednesday.sessions[0].open, undefined);
+
+// Bonnie, 1 Dec 2026, 4:32pm NZDT. Sunday's send had already recorded that session.
+// Tuesday was still open, so History showed it and the old packet rewound 7 days to Wed and Fri.
+const bonnieNow = new Date('2026-12-01T03:32:34.860Z');
+const sundaySend = '2026-11-29T03:22:00.000Z';
+const wednesday = coachSession({
+  id: 'wed',
+  status: 'completed',
+  dayName: 'Day A',
+  startedAt: '2026-11-25T02:00:00.000Z',
+  finishedAt: '2026-11-25T03:10:00.000Z',
+  durationSec: 4200,
+});
+const friday = coachSession({
+  id: 'fri',
+  status: 'completed',
+  dayName: 'Day B',
+  startedAt: '2026-11-27T02:10:00.000Z',
+  finishedAt: '2026-11-27T03:00:00.000Z',
+  durationSec: 3000,
+});
+const sunday = coachSession({
+  id: 'sun',
+  status: 'completed',
+  dayName: 'Day A',
+  startedAt: '2026-11-29T01:00:00.000Z',
+  finishedAt: '2026-11-29T02:30:00.000Z',
+  durationSec: 5400,
+});
+const tuesday = coachSession({
+  id: 'tue',
+  status: 'in_progress',
+  dayName: 'Day B',
+  startedAt: '2026-12-01T01:15:00.000Z',
+  finishedAt: null,
+  durationSec: null,
+  sets: [
+    {
+      id: 'tue-set',
+      circuitIndex: 0,
+      circuitLabel: 'A',
+      round: 1,
+      slot: 'A1',
+      exerciseName: 'Goblet squat',
+      unit: 'kg',
+      load: 12,
+      reps: 8,
+      note: '',
+      flag: null,
+      workSec: null,
+      made: true,
+      loggedAt: '2026-12-01T02:00:00.000Z',
+    },
+  ],
+});
+const bonnieLog = [wednesday, friday, sunday, tuesday];
+const bonniePacket = buildCoachSummary('bonnie', bonnieLog, sundaySend, bonnieNow, ['sun']);
+assert.equal(bonniePacket.from, sundaySend);
+assert.notEqual(bonniePacket.from, new Date(bonnieNow.getTime() - 7 * 24 * 60 * 60 * 1000).toISOString());
+assert.deepEqual(
+  bonniePacket.sessions.map((session) => session.day),
+  ['Day B'],
+);
+assert.equal(bonniePacket.sessions[0].startedAt, tuesday.startedAt);
+assert.equal(bonniePacket.sessions[0].open, true);
+assert.equal(bonniePacket.sessions[0].exercises[0].name, 'Goblet squat');
+const bonnieText = renderCoachText(bonniePacket);
+assert.equal(bonnieText.includes('In progress'), true);
+assert.equal(bonnieText.includes('Goblet squat'), true);
+assert.equal(bonnieText.includes('Day A'), false);
+assert.equal(nextCoachCursor(sundaySend, ['sun'], [tuesday], bonniePacket.to), null);
+const finishedTuesday = { ...tuesday, status: 'completed' as const, finishedAt: '2026-12-01T02:40:00.000Z', durationSec: 5100 };
+const afterTuesday = nextCoachCursor(sundaySend, ['sun'], [finishedTuesday], '2026-12-01T03:40:00.000Z');
+assert.deepEqual(afterTuesday, { at: '2026-12-01T03:40:00.000Z', ids: ['sun', 'tue'] });
+const finishedPacket = buildCoachSummary('bonnie', [wednesday, friday, sunday, finishedTuesday], sundaySend, bonnieNow, ['sun']);
+assert.equal(finishedPacket.from, sundaySend);
+assert.deepEqual(
+  finishedPacket.sessions.map((session) => session.startedAt),
+  [finishedTuesday.startedAt],
+);
+assert.equal(finishedPacket.sessions[0].open, undefined);
+const recovered = sessionsForCoachPacket(
+  [wednesday, friday, sunday, finishedTuesday],
+  afterTuesday?.at ?? null,
+  afterTuesday?.ids ?? [],
+  Date.parse('2026-12-01T04:00:00.000Z'),
+);
+assert.deepEqual(
+  recovered.sessions.map((session) => session.id),
+  ['wed', 'fri'],
+);
 
 assert.equal(shareFailure({ name: 'AbortError' }), 'cancelled');
 assert.equal(shareFailure(new DOMException('The operation was aborted.', 'AbortError')), 'cancelled');
@@ -621,6 +717,16 @@ assert.equal(link.download, 'spotter-bonnie.json');
 installShare(() => Promise.resolve());
 assert.equal(await sendCoachSummary('bonnie', [recent]), 'sent');
 assert.equal(dbOpens, 1);
+
+const stillOpen = coachSession({
+  id: 'still-open',
+  status: 'in_progress',
+  startedAt: new Date(Date.now() - 20 * 60 * 1000).toISOString(),
+  finishedAt: null,
+});
+assert.equal(await sendCoachSummary('bonnie', [stillOpen]), 'sent');
+assert.equal(dbOpens, 1);
+assert.equal(sessionsForCoachPacket([stillOpen], null, [], Date.now()).sessions[0]?.id, 'still-open');
 
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: previousNavigator });
 
