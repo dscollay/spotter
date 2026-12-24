@@ -1,0 +1,157 @@
+{
+  "profile": "bonnie",
+  "program_name": "Bonnie Taupo Travel - Bodyweight and Bands",
+  "start_date": "2026-12-25",
+  "sessions_before_new_program": 8,
+  "progression_rule": "Holiday programme, no gym needed. Pack a medium and a heavy band (and a light one if you have it). Alternate Day A and Day B whenever you feel like it, 2-3 times a week alongside walks and swims. All sets are 45 s of work with 15 s to switch, 3 rounds, 2-3 min rest between rounds. Tired, busy or after a big day: do 2 rounds and stop. To make a move harder: use a heavier band, step further from the anchor, or slow the lowering to 3 s. To make it easier: lighter band, step closer, higher surface for press-ups. Right knee: warm up first and start lunges with the right leg stepping back. If it's niggly and doesn't settle after round 1, swap lunges for glute bridges or stop at 2 rounds. No sit-ups while the ab strain settles. Sharp pain: stop that move and see a GP or physio. Back home after a week or more away: first 2 gym sessions at about 80-85% of your last weights, then carry on. Walks and swims get logged as cardio.",
+  "days": [
+    {
+      "name": "Day A - Lunge, Press, Bridge, Row",
+      "warmup": "2 min easy walk or march on the spot. 10 glute bridges, 10 slow bodyweight squats, 8 slow bodyweight reverse lunges each leg (right leg back first), 10 band pull-aparts with a light band (or arm circles).",
+      "deload": false,
+      "circuits": [
+        {
+          "label": "A",
+          "rounds": 3,
+          "rest_between_rounds_sec": 150,
+          "exercises": [
+            {
+              "slot": "A1",
+              "name": "Band reverse lunge",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=reverse+lunge+exercise+technique",
+              "notes": "45 s each leg: all of one leg, then the other. Start with the right leg stepping back. Bodyweight with a slow 3 s lowering, or stand on the medium band with the front foot and hold the ends at the shoulders. Step back long, push up through the front heel.",
+              "per_side": true
+            },
+            {
+              "slot": "A2",
+              "name": "Elevated press-up",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=incline+push+up+exercise+technique",
+              "notes": "Hands on a sturdy bench, low wall or kitchen bench. Body in one line, chest to the edge. Higher surface is easier, lower is harder.",
+              "per_side": false
+            },
+            {
+              "slot": "A3",
+              "name": "Glute bridge hold",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": "hold",
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=glute+bridge+hold+exercise+technique",
+              "notes": "On a towel or mat. Push through the heels, hips up until knees, hips and shoulders line up, squeeze and hold. Ribs down, breathe normally. Harder: light band just above the knees, press gently outward.",
+              "per_side": false
+            },
+            {
+              "slot": "A4",
+              "name": "Standing band row",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=resistance+band+row+exercise+technique",
+              "notes": "Heavy or medium band looped round a sturdy post or railing at chest height. Step back for tension, pull the elbows back past the ribs. No post: sit with legs straight, band round both feet, sit tall and row.",
+              "per_side": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Day B - Hinge, Pull, Squat, Posture",
+      "warmup": "2 min easy walk or march on the spot. 10 glute bridges, 10 slow bodyweight squats, 8 slow bodyweight reverse lunges each leg (right leg back first), 10 band pull-aparts with a light band (or arm circles).",
+      "deload": false,
+      "circuits": [
+        {
+          "label": "A",
+          "rounds": 3,
+          "rest_between_rounds_sec": 150,
+          "exercises": [
+            {
+              "slot": "A1",
+              "name": "Band Romanian deadlift",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=resistance+band+romanian+deadlift+exercise+technique",
+              "notes": "Stand on the heavy band, feet hip-width, hold it low so there's tension at the top. Soft knees, push the hips back with a flat back until you feel the hamstrings, stand tall and squeeze the glutes.",
+              "per_side": false
+            },
+            {
+              "slot": "A2",
+              "name": "Band pulldown or high row",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=resistance+band+lat+pulldown+exercise+technique",
+              "notes": "High anchor (beam, pergola, branch): kneel and pull the elbows down to the ribs, same cue as your chin-ups. No high anchor: band round a railing at chest height, lean slightly forward and pull back toward the ribs, shoulders down.",
+              "per_side": false
+            },
+            {
+              "slot": "A3",
+              "name": "Band squat to chair",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=resistance+band+squat+exercise+technique",
+              "notes": "Stand on the medium band, ends at the shoulders, sit back to tap a chair or bench, stand tall. No band: bodyweight, 3 s down and a 1 s pause.",
+              "per_side": false
+            },
+            {
+              "slot": "A4",
+              "name": "Band face pull or pull-apart",
+              "sets": 3,
+              "reps": null,
+              "work_sec": 45,
+              "load": 0,
+              "unit": "kg",
+              "rpe": 7,
+              "tempo": null,
+              "rest_sec": 15,
+              "video_url": "https://www.youtube.com/results?search_query=resistance+band+face+pull+exercise+technique",
+              "notes": "Light or medium band round a post at head height, pull to the eyebrows with thumbs back and squeeze the shoulder blades. No post: straight-arm pull-aparts across the chest.",
+              "per_side": false
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

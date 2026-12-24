@@ -421,6 +421,9 @@ export function App() {
               setProfile(next.profile);
               await loadProfile(next.profile);
             }}
+            onSwitched={async () => {
+              await loadProfile(profile);
+            }}
           />
         )}
         {screen.name === 'data' && (

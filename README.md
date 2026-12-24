@@ -73,6 +73,8 @@ Import from the Program tab by file or paste. The `profile` field chooses whose 
 
 `programs/dan.json`, `programs/bonnie.json`, and `programs/audrey.json` are deployed with the site. When the phone is online, Spotter fetches each person's file. If the program name or the content has changed, that file becomes the active program and the session history stays. If the phone is offline or the fetch fails, the program already stored stays. The service worker loads `programs/` from the network and does not cache those files, so a reload cannot apply an old copy.
 
+Bonnie can also hold a second program, `programs/bonnie-travel.json`. The first online load of that file makes Travel active on her phone. Program then shows Travel and Home. Home stays the default for Dan and Audrey, and `programs/bonnie.json` stays the Block 2 file so switching back to Home needs no new deploy. Session counts use the program name and start date, so Block 2 sessions still count after Home is active again.
+
 Coach Bot adds a program by opening a pull request that replaces that person's JSON file. Use the same shape as Program import. The files in the repo are placeholders until that pull request lands. A manual import still works; the next successful online fetch installs the committed file if it differs.
 
 ## Backup

@@ -29,7 +29,7 @@ function repoPrograms(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0] ?? '';
-        const match = path.match(/\/programs\/(dan|bonnie|audrey)\.json$/);
+        const match = path.match(/\/programs\/(dan|bonnie-travel|bonnie|audrey)\.json$/);
         if (!match) {
           next();
           return;
@@ -42,7 +42,7 @@ function repoPrograms(): Plugin {
     closeBundle() {
       const dest = join(process.cwd(), 'dist', 'programs');
       mkdirSync(dest, { recursive: true });
-      for (const name of ['dan', 'bonnie', 'audrey']) {
+      for (const name of ['dan', 'bonnie', 'bonnie-travel', 'audrey']) {
         copyFileSync(join(sourceDir, `${name}.json`), join(dest, `${name}.json`));
       }
     },

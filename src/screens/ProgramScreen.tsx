@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { chooseBonnieProgram, getBonnieProgramChoices, type BonnieProgramSlot } from '../db';
 import { prescriptionLine, profileName } from '../format';
 import { parseProgram } from '../program';
 import type { ProfileId, Program } from '../types';
@@ -17,15 +18,50 @@ export function ProgramScreen({
   profile,
   program,
   onImport,
+  onSwitched,
 }: {
   profile: ProfileId;
   program: Program | null;
   onImport: (program: Program) => Promise<void>;
+  onSwitched?: () => Promise<void>;
 }) {
   const [text, setText] = useState('');
   const [errors, setErrors] = useState<string[]>([]);
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState<Program | null>(null);
+  const [bonnieSlot, setBonnieSlot] = useState<BonnieProgramSlot | null>(null);
+  const [bonnieTravelReady, setBonnieTravelReady] = useState(false);
+  const [switchError, setSwitchError] = useState('');
+
+  useEffect(() => {
+    if (profile !== 'bonnie') {
+      setBonnieTravelReady(false);
+      setBonnieSlot(null);
+      return;
+    }
+    let live = true;
+    void getBonnieProgramChoices().then((choices) => {
+      if (!live) return;
+      setBonnieTravelReady(Boolean(choices.travel));
+      setBonnieSlot(choices.slot ?? (program && choices.travel && program.program_name === choices.travel.program_name ? 'travel' : 'home'));
+    });
+    return () => {
+      live = false;
+    };
+  }, [profile, program]);
+
+  async function switchBonnie(slot: BonnieProgramSlot) {
+    setSwitchError('');
+    setMessage('');
+    try {
+      await chooseBonnieProgram(slot);
+      setBonnieSlot(slot);
+      if (onSwitched) await onSwitched();
+      setMessage(slot === 'travel' ? 'Travel program is active. Past sessions stay in History.' : 'Home program is active. Block 2 sessions still count.');
+    } catch (error) {
+      setSwitchError(error instanceof Error ? error.message : 'Could not switch the program.');
+    }
+  }
 
   async function consider(value: unknown) {
     setMessage('');
@@ -61,6 +97,25 @@ export function ProgramScreen({
     <>
       <p className="wordmark">Spotter</p>
       <h1>{profileName(profile)}'s program</h1>
+      {profile === 'bonnie' && bonnieTravelReady && (
+        <section className="card">
+          <h2>Home or travel</h2>
+          <p className="muted">Travel is the holiday program. Home is Block 2. Switching keeps History, and Block 2 sessions still count after you switch back.</p>
+          <div className="choice">
+            <button type="button" className="secondary" aria-pressed={bonnieSlot === 'travel'} onClick={() => void switchBonnie('travel')}>
+              Travel
+            </button>
+            <button type="button" className="secondary" aria-pressed={bonnieSlot !== 'travel'} onClick={() => void switchBonnie('home')}>
+              Home
+            </button>
+          </div>
+          {switchError && (
+            <p className="error" role="alert">
+              {switchError}
+            </p>
+          )}
+        </section>
+      )}
       {program ? (
         <section className="card">
           <p className="eyebrow">{program.program_name}</p>
