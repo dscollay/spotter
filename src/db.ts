@@ -181,23 +181,102 @@ function fetchProgram(url: string): Promise<Response> {
   return fetch(url, { cache: 'no-store', signal: controller.signal }).finally(() => clearTimeout(timer));
 }
 
+const BONNIE_HOME_KEY = 'bonnie:home';
+const BONNIE_TRAVEL_KEY = 'bonnie:travel';
+const BONNIE_SLOT_KEY = 'programSlot:bonnie';
+
+export type BonnieProgramSlot = 'home' | 'travel';
+
+function isBonnieSlot(value: unknown): value is BonnieProgramSlot {
+  return value === 'home' || value === 'travel';
+}
+
+async function readProgramKey(key: string): Promise<Program | null> {
+  const value = await read<Program | undefined>('programs', (store) => store.get(key));
+  return value ?? null;
+}
+
+async function writeProgramKey(key: string, program: Program): Promise<void> {
+  const transaction = await access('programs', 'readwrite');
+  transaction.objectStore('programs').put(clone(program), key);
+  await finish(transaction, 'save the program');
+}
+
+async function fetchParsedProgram(url: string, profile: ProfileId): Promise<Program | null> {
+  const response = await fetchProgram(url);
+  if (!response.ok) return null;
+  const parsed = parseProgram(await response.json());
+  if (!parsed.ok || parsed.value.profile !== profile) return null;
+  return parsed.value;
+}
+
+async function applyActiveProgram(program: Program): Promise<void> {
+  const current = await getProgram(program.profile);
+  if (current && programStamp(current) === programStamp(program)) return;
+  await putProgram(program);
+}
+
+function sameProgram(left: Program | null, right: Program | null): boolean {
+  return Boolean(left && right && programStamp(left) === programStamp(right));
+}
+
+async function syncBonniePrograms(): Promise<void> {
+  const base = import.meta.env.BASE_URL;
+  let homeFetched: Program | null = null;
+  let travelFetched: Program | null = null;
+  try {
+    homeFetched = await fetchParsedProgram(`${base}programs/bonnie.json`, 'bonnie');
+  } catch {
+    // Keep the home copy already stored.
+  }
+  try {
+    travelFetched = await fetchParsedProgram(`${base}programs/bonnie-travel.json`, 'bonnie');
+  } catch {
+    // Keep the travel copy already stored.
+  }
+
+  const current = await getProgram('bonnie');
+  if (homeFetched) await writeProgramKey(BONNIE_HOME_KEY, homeFetched);
+  else if (current) {
+    const storedHome = await readProgramKey(BONNIE_HOME_KEY);
+    const storedTravel = (await readProgramKey(BONNIE_TRAVEL_KEY)) ?? travelFetched;
+    if (!storedHome && !sameProgram(current, storedTravel)) await writeProgramKey(BONNIE_HOME_KEY, current);
+  }
+  if (travelFetched) await writeProgramKey(BONNIE_TRAVEL_KEY, travelFetched);
+
+  const storedHome = homeFetched ?? (await readProgramKey(BONNIE_HOME_KEY));
+  const storedTravel = travelFetched ?? (await readProgramKey(BONNIE_TRAVEL_KEY));
+  let slot = await getMeta(BONNIE_SLOT_KEY);
+  if (!isBonnieSlot(slot) && storedTravel) {
+    slot = 'travel';
+    await setMeta(BONNIE_SLOT_KEY, slot);
+  }
+
+  if (slot === 'travel' && storedTravel) {
+    await applyActiveProgram(storedTravel);
+    return;
+  }
+  if (slot === 'home' && storedHome) {
+    await applyActiveProgram(storedHome);
+    return;
+  }
+  if (homeFetched) await applyActiveProgram(homeFetched);
+}
+
 export async function syncRepoPrograms(): Promise<void> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  await Promise.all(
-    PROFILE_IDS.map(async (profile) => {
+  await Promise.all([
+    ...PROFILE_IDS.filter((profile) => profile !== 'bonnie').map(async (profile) => {
       try {
-        const response = await fetchProgram(`${import.meta.env.BASE_URL}programs/${profile}.json`);
-        if (!response.ok) return;
-        const parsed = parseProgram(await response.json());
-        if (!parsed.ok || parsed.value.profile !== profile) return;
-        const current = await getProgram(profile);
-        if (current && programStamp(current) === programStamp(parsed.value)) return;
-        await putProgram(parsed.value);
+        const parsed = await fetchParsedProgram(`${import.meta.env.BASE_URL}programs/${profile}.json`, profile);
+        if (!parsed) return;
+        await applyActiveProgram(parsed);
       } catch {
         // Offline or a bad file: keep the program already stored.
       }
     }),
-  );
+    syncBonniePrograms().catch(() => undefined),
+  ]);
 }
 
 export async function getProgram(profile: ProfileId): Promise<Program | null> {
@@ -209,6 +288,50 @@ export async function putProgram(program: Program): Promise<void> {
   const transaction = await access('programs', 'readwrite');
   transaction.objectStore('programs').put(clone(program), program.profile);
   await finish(transaction, 'save the program');
+}
+
+export async function getBonnieProgramSlot(): Promise<BonnieProgramSlot | null> {
+  const value = await getMeta(BONNIE_SLOT_KEY);
+  return isBonnieSlot(value) ? value : null;
+}
+
+export async function getBonnieProgramChoices(): Promise<{
+  home: Program | null;
+  travel: Program | null;
+  slot: BonnieProgramSlot | null;
+}> {
+  const [homeStored, travelStored, current, slot] = await Promise.all([
+    readProgramKey(BONNIE_HOME_KEY),
+    readProgramKey(BONNIE_TRAVEL_KEY),
+    getProgram('bonnie'),
+    getBonnieProgramSlot(),
+  ]);
+  const home = homeStored ?? (current && !sameProgram(current, travelStored) ? current : null);
+  return { home, travel: travelStored, slot };
+}
+
+export async function chooseBonnieProgram(slot: BonnieProgramSlot): Promise<Program> {
+  const choices = await getBonnieProgramChoices();
+  let next = slot === 'travel' ? choices.travel : choices.home;
+  if (!next && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+    try {
+      const file = slot === 'travel' ? 'bonnie-travel.json' : 'bonnie.json';
+      next = await fetchParsedProgram(`${import.meta.env.BASE_URL}programs/${file}`, 'bonnie');
+      if (next) await writeProgramKey(slot === 'travel' ? BONNIE_TRAVEL_KEY : BONNIE_HOME_KEY, next);
+    } catch {
+      next = null;
+    }
+  }
+  if (!next) {
+    throw new Error(
+      slot === 'travel'
+        ? 'The travel program is not on this phone yet. Connect to the internet and reload.'
+        : 'The home program is not on this phone yet. Connect to the internet and reload.',
+    );
+  }
+  await putProgram(next);
+  await setMeta(BONNIE_SLOT_KEY, slot);
+  return next;
 }
 
 export async function listPrograms(): Promise<Program[]> {

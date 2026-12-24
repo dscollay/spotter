@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { buildBackup, parseBackup } from '../src/backup.ts';
 import { exerciseTarget, formatLoad, formatSetSummary, prescriptionLine, repsMeetTarget } from '../src/format.ts';
@@ -166,6 +167,33 @@ if (shippedDan.ok) {
   assert.equal(exerciseTarget(stepUp), '8 each side · 50 kg');
   assert.equal(nextExercise(steps, steps.length - 1), null);
 }
+function fileSha256(relativePath: string): string {
+  return createHash('sha256').update(readFileSync(new URL(relativePath, import.meta.url))).digest('hex');
+}
+
+assert.equal(fileSha256('../programs/bonnie.json'), '992275d334bda4b636be8cd32b4d2d03372ef08e44b4d8fc9809307e8f5f191f');
+assert.equal(fileSha256('../programs/bonnie-travel.json'), '68b4b0e8f58fdf3926dc1dc66b5651a9862b64392660adcf69bf66f6084b0fd3');
+assert.equal(fileSha256('../programs/dan.json'), 'd999730c3d857aa0b1a321b7dd50cadb19c38218f695e2b53fa966ce6f8d94c7');
+assert.equal(fileSha256('../programs/audrey.json'), '3cd440e22e961024ea4a7ec677b0e35a740ae9597ff9b31b8bcde92048e94fe8');
+
+const shippedTravel = parseProgram(JSON.parse(readFileSync(new URL('../programs/bonnie-travel.json', import.meta.url), 'utf8')));
+assert.equal(shippedTravel.ok, true, shippedTravel.ok ? '' : shippedTravel.errors.join('\n'));
+if (shippedTravel.ok) {
+  assert.equal(shippedTravel.value.profile, 'bonnie');
+  assert.equal(shippedTravel.value.program_name, 'Bonnie Taupo Travel - Bodyweight and Bands');
+  assert.equal(shippedTravel.value.start_date, '2026-12-25');
+  assert.equal(shippedTravel.value.days.length, 2);
+  for (const day of shippedTravel.value.days) {
+    assert.equal(day.circuits[0].exercises.length, 4);
+    for (const exercise of day.circuits[0].exercises) {
+      assert.equal(exercise.work_sec, 45);
+      assert.equal(exercise.load, '0');
+      assert.equal(prescriptionLine(exercise).includes('BW'), true);
+      assert.equal(prescriptionLine(exercise).includes('0 kg'), false);
+    }
+  }
+}
+
 if (shippedBonnie.ok) {
   const dayA = shippedBonnie.value.days[0];
   const hold = dayA.circuits[0].exercises[2];
