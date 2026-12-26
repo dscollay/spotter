@@ -100,6 +100,6 @@ Add the installed page to the home screen from iOS Safari (Share → Add to Home
 
 ## Phone notes
 
-Beeps use the Web Audio API and stay silent on iOS until a tap unlocks audio. The first Start does that.
+Timer beeps stay silent until a tap unlocks audio. The first Start does that. On iPhone, Spotter plays short WAV clips through the media channel and asks iOS 16.4+ to treat the session as playback, so the beeps still sound when the Ring/Silent switch is on. After a lock screen or app switch, returning to Spotter or tapping a workout button resumes audio.
 
 The screen stays awake through the Screen Wake Lock API while a workout is open. If the browser refuses, Spotter plays a tiny silent video as a fallback and says so when that also fails.

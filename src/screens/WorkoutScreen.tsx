@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { beep, unlockAudio } from '../audio';
+import { beep, resumeAudio, unlockAudio } from '../audio';
 import { exerciseTarget, exerciseUnit, formatCheckIn, formatDuration, formatElapsed, formatFlag, formatLoad, formatNumber, formatSetSummary, isBodyweightExercise, isBodyweightLoad, repTarget, repsMeetTarget } from '../format';
 import { buildSteps, circuitsDone, latestSet, nextExercise, type ExerciseStep } from '../program';
 import type { Exercise, Flag, Session, SetLog } from '../types';
@@ -41,8 +41,13 @@ export function WorkoutScreen({
     void armKeepAwake().then((status) => {
       if (live) setWake(status);
     });
+    const recover = () => {
+      if (document.visibilityState === 'visible') resumeAudio();
+    };
+    document.addEventListener('visibilitychange', recover);
     return () => {
       live = false;
+      document.removeEventListener('visibilitychange', recover);
       releaseKeepAwake();
     };
   }, []);
@@ -291,7 +296,14 @@ function SetLogger({
       {timed ? (
         <>
           {!timer.running && !timer.done && (
-            <button type="button" className="primary" onClick={timer.start}>
+            <button
+              type="button"
+              className="primary"
+              onClick={() => {
+                unlockAudio();
+                timer.start();
+              }}
+            >
               Start
             </button>
           )}
@@ -498,7 +510,14 @@ function RestTimer({
         <BeepRow timer={timer} />
         {timer.done && <p>Rest done.</p>}
         {!timer.running && !timer.done && (
-          <button type="button" className="primary" onClick={timer.start}>
+          <button
+            type="button"
+            className="primary"
+            onClick={() => {
+              unlockAudio();
+              timer.start();
+            }}
+          >
             Start rest
           </button>
         )}
