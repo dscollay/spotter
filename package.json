@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "check": "tsc --noEmit && node --experimental-strip-types --import ./scripts/register.mjs scripts/check-program.ts",
+    "check": "tsc --noEmit && node --experimental-strip-types --import ./scripts/register.mjs scripts/check-program.ts && node --experimental-strip-types --import ./scripts/register.mjs scripts/check-audio.ts",
     "icons": "node scripts/make-icons.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173"

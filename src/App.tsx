@@ -43,7 +43,7 @@ import { nextDayIndex } from './program';
 import { loadCoachCursor } from './summary';
 import type { Activity, CheckIn, Day, ProfileId, Program, Session, Skinfold, Tape, WeighIn } from './types';
 import { PROFILE_IDS, PROFILE_NAMES } from './types';
-import { unlockAudio } from './audio';
+import { resumeAudio, unlockAudio } from './audio';
 import { armKeepAwake, bindWakeVideo, releaseKeepAwake, requestPersistentStorage, storageIsPersistent } from './wake';
 
 const EMPTY_HOUSEHOLD: Household = { sessions: [], weights: [], skinfolds: [], tapes: [], activities: [] };
@@ -120,10 +120,15 @@ export function App() {
         if (live) setPersisted(ok);
       });
     };
-    window.addEventListener('pointerdown', arm, { once: true });
+    const recover = () => {
+      if (document.visibilityState === 'visible') resumeAudio();
+    };
+    window.addEventListener('pointerdown', arm);
+    document.addEventListener('visibilitychange', recover);
     return () => {
       live = false;
       window.removeEventListener('pointerdown', arm);
+      document.removeEventListener('visibilitychange', recover);
     };
   }, []);
 
